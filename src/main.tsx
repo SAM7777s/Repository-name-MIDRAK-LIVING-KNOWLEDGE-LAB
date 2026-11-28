@@ -20,7 +20,7 @@ function App(){
  const [selected,setSelected]=useState<string[]>([]),[reader,setReader]=useState<string|null>(null),[compare,setCompare]=useState(false);
  const [status,setStatus]=useState('جارٍ الترتيب'),[result,setResult]=useState<(LayoutResult&{engine:Engine;n:number;lens:Lens})|null>(null),[measure,setMeasure]=useState<any>(null),[error,setError]=useState('');
  const api=useRef<RendererAPI|null>(null),run=useRef(0),lastStart=useRef(start),timer=useRef<ReturnType<typeof setTimeout>|null>(null),saved=useRef(initial),first=useRef(true),current=useRef<any>({});
- const data:KnowledgeData=useMemo(()=>{const f=fixture(n);return {...f,edges:[...f.edges,...extra.filter(e=>f.nodes.some(x=>x.id===e.source)&&f.nodes.some(x=>x.id===e.target))]}},[n,extra]);
+ const data:KnowledgeData=useMemo(()=>{const f=fixture(n) as KnowledgeData;return {...f,edges:[...f.edges,...extra.filter(e=>f.nodes.some(x=>x.id===e.source)&&f.nodes.some(x=>x.id===e.target))]}},[n,extra]);
  current.current={engine,n,lens,extra,selected,reader,data,result};
  const persist=()=>{const c=current.current;try{localStorage.setItem(key,JSON.stringify({engine:c.engine,n:c.n,lens:c.lens,extra:c.extra,views:saved.current.views||{}}))}catch{}};
  useEffect(()=>{window.addEventListener('pagehide',persist);return()=>window.removeEventListener('pagehide',persist)},[]);
