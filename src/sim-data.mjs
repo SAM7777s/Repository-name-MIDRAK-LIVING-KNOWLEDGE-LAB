@@ -21,7 +21,7 @@ for(let i=0;i<12;i++)rel('w'+i,'w'+((i+5)%12),'يشبه');
 export const initialNodes=nodes;export const initialEdges=edges;
 if(nodes.length!==30||edges.length!==70)throw Error('fixture counts '+nodes.length+'/'+edges.length);
 export function group(n,lens){
- if(lens===0)return n.year===null?'غير مؤرخ':String(Math.floor(n.year/100)*100)+'–'+(Math.floor(n.year/100)*100+99)+' هـ';
+ if(lens===0)return n.year===null?'غير مؤرخ':String(Math.floor(n.year/200)*200)+'–'+(Math.floor(n.year/200)*200+199)+' هـ';
  if(lens===1)return ['فرضية الوضع','فرضية الإتمام','فرضية الانتقال'][n.claim%3];
  if(lens===2)return 'المصدر '+(n.source+1);
  if(lens===3)return ['مؤيد','معارض','غير محسوم'][n.stance];
