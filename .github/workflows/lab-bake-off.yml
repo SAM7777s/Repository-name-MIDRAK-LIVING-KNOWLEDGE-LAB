@@ -78,7 +78,14 @@ jobs:
           curl --fail --silent --show-error --location --retry 2 "https://github.com/gitleaks/gitleaks/releases/download/v${version}/$checks" -o "$checks"
           grep "  $archive$" "$checks" | sha256sum -c -
           tar -xzf "$archive" gitleaks
-          "$tmp/gitleaks" dir "$GITHUB_WORKSPACE" --redact --no-banner
+          set +e
+          "$tmp/gitleaks" dir "$GITHUB_WORKSPACE" --redact=100 --no-banner --report-format json --report-path "$tmp/report.json"
+          rc=$?
+          set -e
+          if [ -s "$tmp/report.json" ]; then
+            node --input-type=module -e "import {readFileSync} from 'node:fs';for(const r of JSON.parse(readFileSync(process.argv[1],'utf8'))||[])console.log('GITLEAKS_LOCATION',JSON.stringify({rule:r.RuleID,file:r.File,startLine:r.StartLine,endLine:r.EndLine}))" "$tmp/report.json"
+          fi
+          exit "$rc"
       - name: Build and bundle sizes
         if: steps.lock.outputs.bootstrap == 'false'
         run: npm run build && npm run size
