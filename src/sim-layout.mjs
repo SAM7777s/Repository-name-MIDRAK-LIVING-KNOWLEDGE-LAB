@@ -9,8 +9,8 @@ async function claimPack(groups){
  return {...g,width:r.width,height:r.height,local:r.children.map(n=>({id:n.id,x:n.x,y:n.y}))}
  }))
 }
-export async function lensLayout(nodes,lens){
- const t=performance.now(),groups=semanticGroups(nodes,lens);
+export async function lensLayout(nodes,lens,evidenceDimension='organization'){
+ const t=performance.now(),groups=semanticGroups(nodes,lens,evidenceDimension);
  const packs=lens===1?await claimPack(groups):groups.map(g=>{
  const cols=lens===0?2:lens===2?2:lens===3?2:lens===4&&g.label==='بنية التحقيق'?2:1;
  return {...g,width:cols*(W+26)-26,height:Math.ceil(g.nodes.length/cols)*(H+28)-28,local:g.nodes.map((n,i)=>({id:n.id,x:(i%cols)*(W+26),y:Math.floor(i/cols)*(H+28)}))}

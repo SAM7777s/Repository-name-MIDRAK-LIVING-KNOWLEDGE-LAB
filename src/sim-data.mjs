@@ -1,6 +1,11 @@
 export const lensNames=['الزمن','الادعاءات','المصادر','التعارض','الأدلة'];
 export const types=['يؤيد','يعارض','ينقل','يخصص','يشبه','يحتاج تحققًا','غير محسوم'];
-export const stages=['مكتشف','مضاف','للمراجعة','مستبعد'];
+export const organizationStates=['غير مضاف','مضاف','مستبعد'];
+export const investigationStates=['غير مراجع','قيد المراجعة','موثق'];
+export const argumentRoles=['غير محدد','مؤيد','معارض','مقيد','سياقي'];
+// Legacy prototype stage conversion only; never infer a scientific role or documentation.
+export function normalizeWitness(n){if(n.kind!=='شاهد')return n;const {stage,...rest}=n;return {...rest,organization:n.organization??(stage===3?2:stage===1||stage===2?1:0),investigation:n.investigation??(stage===2?1:0),argumentRole:n.argumentRole??0}}
+export const stages=organizationStates;
 export const W=260,H=156;
 const nodes=[];
 const add=(id,kind,title,text,year=null,extra={})=>nodes.push({id,kind,title,text,year,source:0,claim:0,stance:2,stage:0,...extra});
@@ -18,14 +23,14 @@ for(let i=0;i<4;i++)rel('s'+i,'a'+i%3,'ينقل');
 for(let i=0;i<3;i++){rel('c'+i,'q0','يحتاج تحققًا');rel('x'+i,'c'+i,'يعارض');rel('w'+i,'x'+i,'يحتاج تحققًا');rel('w'+(i+3),'x'+i,'يعارض')}
 for(let i=0;i<2;i++){rel('g'+i,'t'+i,'يحتاج تحققًا');rel('g'+i,'c'+i,'يحتاج تحققًا');rel('t'+i,'q0','يخصص')}
 for(let i=0;i<12;i++)rel('w'+i,'w'+((i+5)%12),'يشبه');
-export const initialNodes=nodes;export const initialEdges=edges;
+export const initialNodes=nodes.map(normalizeWitness);export const initialEdges=edges;
 if(nodes.length!==30||edges.length!==70)throw Error('fixture counts '+nodes.length+'/'+edges.length);
-export function group(n,lens){
+export function group(n,lens,evidenceDimension='organization'){
  if(lens===0)return n.year===null?'غير مؤرخ':String(Math.floor(n.year/200)*200)+'–'+(Math.floor(n.year/200)*200+199)+' هـ';
  if(lens===1)return ['فرضية الوضع','فرضية الإتمام','فرضية الانتقال'][n.claim%3];
  if(lens===2)return 'المصدر '+(n.source+1);
  if(lens===3)return ['مؤيد','معارض','غير محسوم'][n.stance];
- return n.kind==='شاهد'?stages[n.stage]:'بنية التحقيق';
+ return n.kind==='شاهد'?(evidenceDimension==='investigation'?investigationStates[n.investigation??0]:evidenceDimension==='argumentRole'?argumentRoles[n.argumentRole??0]:organizationStates[n.organization??0]):'بنية التحقيق';
 }
-export function laneOrder(lens,labels){if(lens===0)return labels.sort((a,b)=>a==='غير مؤرخ'?1:b==='غير مؤرخ'?-1:parseInt(a)-parseInt(b));const order=lens===3?['مؤيد','معارض','غير محسوم']:lens===4?[...stages,'بنية التحقيق']:lens===1?['فرضية الوضع','فرضية الإتمام','فرضية الانتقال']:[];return labels.sort((a,b)=>order.length?order.indexOf(a)-order.indexOf(b):a.localeCompare(b,'ar'))}
-export function semanticGroups(nodes,lens){const m=new Map();for(const n of nodes){const label=group(n,lens);if(!m.has(label))m.set(label,[]);m.get(label).push(n)}return laneOrder(lens,[...m.keys()]).map(label=>({label,nodes:m.get(label).sort((a,b)=>lens===0?(a.year??Infinity)-(b.year??Infinity)||a.id.localeCompare(b.id):lens===2?(a.kind==='مصدر'?-1:a.kind==='مؤلف'?0:1)-(b.kind==='مصدر'?-1:b.kind==='مؤلف'?0:1)||a.id.localeCompare(b.id):lens===1?(a.kind==='ادعاء'?-1:1)-(b.kind==='ادعاء'?-1:1)||a.id.localeCompare(b.id):a.id.localeCompare(b.id))}))}
+export function laneOrder(lens,labels,evidenceDimension='organization'){if(lens===0)return labels.sort((a,b)=>a==='غير مؤرخ'?1:b==='غير مؤرخ'?-1:parseInt(a)-parseInt(b));const order=lens===3?['مؤيد','معارض','غير محسوم']:lens===4?[...(evidenceDimension==='investigation'?investigationStates:evidenceDimension==='argumentRole'?argumentRoles:organizationStates),'بنية التحقيق']:lens===1?['فرضية الوضع','فرضية الإتمام','فرضية الانتقال']:[];return labels.sort((a,b)=>order.length?order.indexOf(a)-order.indexOf(b):a.localeCompare(b,'ar'))}
+export function semanticGroups(nodes,lens,evidenceDimension='organization'){const m=new Map();for(const n of nodes){const label=group(n,lens,evidenceDimension);if(!m.has(label))m.set(label,[]);m.get(label).push(n)}return laneOrder(lens,[...m.keys()],evidenceDimension).map(label=>({label,nodes:m.get(label).sort((a,b)=>lens===0?(a.year??Infinity)-(b.year??Infinity)||a.id.localeCompare(b.id):lens===2?(a.kind==='مصدر'?-1:a.kind==='مؤلف'?0:1)-(b.kind==='مصدر'?-1:b.kind==='مؤلف'?0:1)||a.id.localeCompare(b.id):lens===1?(a.kind==='ادعاء'?-1:1)-(b.kind==='ادعاء'?-1:1)||a.id.localeCompare(b.id):a.id.localeCompare(b.id))}))}
