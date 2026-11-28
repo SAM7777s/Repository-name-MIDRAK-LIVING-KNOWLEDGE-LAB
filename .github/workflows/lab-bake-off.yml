@@ -1,0 +1,143 @@
+name: Isolated graph lab
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+    branches: [main]
+    paths: ['src/**', 'tests/**', 'package.json', 'package-lock.json', 'tsconfig.json', 'index.html', 'simulation.html', 'vite.config.mjs', '.github/workflows/lab-bake-off.yml']
+  workflow_dispatch:
+    inputs:
+      run_stress:
+        description: 'Manually run 1000 nodes / 3000 edges (no push trigger)'
+        type: boolean
+        required: true
+        default: false
+permissions:
+  contents: read
+concurrency:
+  group: graph-lab-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  bake-off:
+    if: github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && inputs.run_stress == true)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      NPM_CONFIG_REGISTRY: https://registry.npmjs.org
+      NPM_CONFIG_FETCH_RETRIES: 1
+      NPM_CONFIG_FUND: 'false'
+      NPM_CONFIG_AUDIT: 'false'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - name: Select scope from exact commit (one-shot pressure)
+        id: scope
+        shell: bash
+        run: |
+          title=$(git log -1 --format=%s)
+          case "$title" in
+            'lab: simulation:'*) echo 'pressure=false' >> "$GITHUB_OUTPUT"; echo 'simulation=true' >> "$GITHUB_OUTPUT";;
+            *) echo 'pressure=false' >> "$GITHUB_OUTPUT"; echo 'simulation=false' >> "$GITHUB_OUTPUT";;
+          esac
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Resolve lock only if absent (PR bootstrap)
+        id: lock
+        shell: bash
+        run: |
+          if [ -f package-lock.json ]; then
+            node tests/lock-integrity.mjs
+            echo 'bootstrap=false' >> "$GITHUB_OUTPUT"
+          else
+            test "${{ github.event_name }}" = pull_request
+            npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+            node tests/lock-integrity.mjs
+            echo 'bootstrap=true' >> "$GITHUB_OUTPUT"
+            # Public dependency metadata only; bounded chunks allow committing the authentic lock.
+            node --input-type=module -e "import {readFileSync} from 'node:fs';const s=readFileSync('package-lock.json').toString('base64');for(let i=0;i<s.length;i+=2000)console.log('LAB_LOCK_CHUNK '+i+' '+s.slice(i,i+2000));console.log('LAB_LOCK_END '+s.length)"
+            sha256sum package-lock.json
+          fi
+      - name: Upload bootstrap lock
+        if: steps.lock.outputs.bootstrap == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: verified-npm-lock
+          path: package-lock.json
+          retention-days: 3
+      - name: Install exact locked packages
+        if: steps.lock.outputs.bootstrap == 'false'
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Unit tests
+        if: steps.lock.outputs.bootstrap == 'false'
+        run: npm run test:fixture && node --test tests/simulation-fixture.test.mjs
+      - name: License inventory
+        if: steps.lock.outputs.bootstrap == 'false'
+        run: node tests/license-inventory.mjs
+      - name: Gitleaks (official pinned release and upstream checksum)
+        if: steps.lock.outputs.bootstrap == 'false'
+        shell: bash
+        run: |
+          tmp=$(mktemp -d)
+          version=8.24.3
+          archive="gitleaks_${version}_linux_x64.tar.gz"
+          checks="gitleaks_${version}_checksums.txt"
+          cd "$tmp"
+          curl --fail --silent --show-error --location --retry 2 "https://github.com/gitleaks/gitleaks/releases/download/v${version}/$archive" -o "$archive"
+          curl --fail --silent --show-error --location --retry 2 "https://github.com/gitleaks/gitleaks/releases/download/v${version}/$checks" -o "$checks"
+          grep "  $archive$" "$checks" | sha256sum -c -
+          tar -xzf "$archive" gitleaks
+          set +e
+          "$tmp/gitleaks" dir "$GITHUB_WORKSPACE" --redact=100 --no-banner --report-format json --report-path "$tmp/report.json"
+          rc=$?
+          set -e
+          if [ -s "$tmp/report.json" ]; then
+            node --input-type=module -e "import {readFileSync} from 'node:fs';for(const r of JSON.parse(readFileSync(process.argv[1],'utf8'))||[])console.log('GITLEAKS_LOCATION',JSON.stringify({rule:r.RuleID,file:r.File,startLine:r.StartLine,endLine:r.EndLine}))" "$tmp/report.json"
+          fi
+          exit "$rc"
+      - name: Build and bundle sizes
+        if: steps.lock.outputs.bootstrap == 'false'
+        run: npm run build && npm run size
+      - name: Install Chromium
+        if: steps.lock.outputs.bootstrap == 'false'
+        run: npx playwright install --with-deps chromium
+      - name: Quick 100/300 (PR only)
+        if: steps.lock.outputs.bootstrap == 'false' && github.event_name == 'pull_request' && steps.scope.outputs.simulation != 'true'
+        run: npm run bench -- --nodes=100
+      - name: Product simulation browser acceptance
+        if: steps.lock.outputs.bootstrap == 'false' && steps.scope.outputs.simulation == 'true'
+        run: node tests/simulation.mjs
+      - name: Package simulation (only after acceptance)
+        if: steps.lock.outputs.bootstrap == 'false' && steps.scope.outputs.simulation == 'true'
+        run: node tests/package-simulation.mjs
+      - name: Upload interactive simulation
+        if: steps.lock.outputs.bootstrap == 'false' && steps.scope.outputs.simulation == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: midrak-living-knowledge-simulation
+          path: simulation-package/
+          retention-days: 7
+      - name: Pressure 1000/3000 (manual dispatch only)
+        if: ${{ !cancelled() && steps.lock.outputs.bootstrap == 'false' && github.event_name == 'workflow_dispatch' && inputs.run_stress == true }}
+        timeout-minutes: 8
+        run: npm run bench -- --nodes=1000 --finalists
+      - name: Upload simulation receipts
+        if: always() && steps.scope.outputs.simulation == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: simulation-evidence
+          path: simulation-evidence/
+          if-no-files-found: warn
+          retention-days: 7
+      - name: Upload evidence and runnable bake-off build (not product simulation)
+        if: always() && steps.lock.outputs.bootstrap == 'false'
+        uses: actions/upload-artifact@v4
+        with:
+          name: graph-lab-evidence
+          path: |
+            package-lock.json
+            benchmark-results/
+            dist/
+          if-no-files-found: warn
+          retention-days: 3
