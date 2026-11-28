@@ -6,8 +6,8 @@ import type {KnowledgeData,KnowledgeEdge,Lens,LayoutResult,Point,RendererAPI} fr
 import './style.css';
 const engines={flow:lazy(()=>import('./flow.jsx')),cyto:lazy(()=>import('./cyto.jsx')),sigma:lazy(()=>import('./sigma.jsx'))};
 type Engine=keyof typeof engines;
-const key='synthetic-knowledge-spike-v2', start=performance.now();
-const load=()=>{try{return JSON.parse(localStorage.getItem(key)||'{}')}catch{return {}}};
+const STORAGE_NAMESPACE='synthetic-knowledge-spike-v2', start=performance.now();
+const load=()=>{try{return JSON.parse(localStorage.getItem(STORAGE_NAMESPACE)||'{}')}catch{return {}}};
 const initial=load(),params=new URLSearchParams(location.search);
 const safeEngine=(s:unknown):Engine=>typeof s==='string'&&Object.hasOwn(engines,s)?s as Engine:'flow';
 const safeLens=(s:unknown):Lens=>Number.isInteger(s)&&Number(s)>=0&&Number(s)<=4?s as Lens:0;
@@ -22,7 +22,7 @@ function App(){
  const api=useRef<RendererAPI|null>(null),run=useRef(0),lastStart=useRef(start),timer=useRef<ReturnType<typeof setTimeout>|null>(null),saved=useRef(initial),first=useRef(true),current=useRef<any>({});
  const data:KnowledgeData=useMemo(()=>{const f=fixture(n) as KnowledgeData;return {...f,edges:[...f.edges,...extra.filter(e=>f.nodes.some(x=>x.id===e.source)&&f.nodes.some(x=>x.id===e.target))]}},[n,extra]);
  current.current={engine,n,lens,extra,selected,reader,data,result};
- const persist=()=>{const c=current.current;try{localStorage.setItem(key,JSON.stringify({engine:c.engine,n:c.n,lens:c.lens,extra:c.extra,views:saved.current.views||{}}))}catch{}};
+ const persist=()=>{const c=current.current;try{localStorage.setItem(STORAGE_NAMESPACE,JSON.stringify({engine:c.engine,n:c.n,lens:c.lens,extra:c.extra,views:saved.current.views||{}}))}catch{}};
  useEffect(()=>{window.addEventListener('pagehide',persist);return()=>window.removeEventListener('pagehide',persist)},[]);
  const viewKey=()=>{const c=current.current;return c.engine+':'+c.n+':'+c.lens};
  const schedule=()=>{if(timer.current)clearTimeout(timer.current);timer.current=setTimeout(persist,400)};
