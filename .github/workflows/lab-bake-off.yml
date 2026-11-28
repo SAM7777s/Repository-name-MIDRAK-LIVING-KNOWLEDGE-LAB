@@ -37,7 +37,6 @@ jobs:
         run: |
           title=$(git log -1 --format=%s)
           case "$title" in
-            'lab: qualify owner simulation and one-shot pressure') echo 'pressure=true' >> "$GITHUB_OUTPUT"; echo 'simulation=true' >> "$GITHUB_OUTPUT";;
             'lab: simulation:'*) echo 'pressure=false' >> "$GITHUB_OUTPUT"; echo 'simulation=true' >> "$GITHUB_OUTPUT";;
             *) echo 'pressure=false' >> "$GITHUB_OUTPUT"; echo 'simulation=false' >> "$GITHUB_OUTPUT";;
           esac
@@ -119,8 +118,8 @@ jobs:
           name: midrak-living-knowledge-simulation
           path: simulation-package/
           retention-days: 7
-      - name: Pressure 1000/3000 (one-shot exact commit or manual dispatch)
-        if: ${{ !cancelled() && steps.lock.outputs.bootstrap == 'false' && (steps.scope.outputs.pressure == 'true' || (github.event_name == 'workflow_dispatch' && inputs.run_stress == true)) }}
+      - name: Pressure 1000/3000 (manual dispatch only)
+        if: ${{ !cancelled() && steps.lock.outputs.bootstrap == 'false' && github.event_name == 'workflow_dispatch' && inputs.run_stress == true }}
         timeout-minutes: 8
         run: npm run bench -- --nodes=1000 --finalists
       - name: Upload simulation receipts
