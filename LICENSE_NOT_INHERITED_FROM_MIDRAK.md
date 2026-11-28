@@ -1,0 +1,2 @@
+# Independent experiment
+This temporary lab contains independently authored experimental code and synthetic data only. It does not incorporate, transfer, license, or alter the MIDRAK product, its source, its data, or its intellectual property. Public visibility is not a license grant for MIDRAK or for the lab's original code. Third-party dependencies remain subject to their own licenses; review the exact lockfile and installed license inventory before any redistribution or product adoption. No product dependency or implementation authorization is granted.

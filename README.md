@@ -1,1 +1,20 @@
-# Repository-name-MIDRAK-LIVING-KNOWLEDGE-LAB
+# MIDRAK Living Knowledge Lab — technical bake-off
+**Temporary experiment only. Synthetic Arabic placeholders. No source library, product data, production settings, credentials, MCP, or deployment.**
+Status: source prepared; runtime qualification pending. Not a product simulation or preferred-stack decision.
+
+This revises the earlier standalone spike: common deterministic data and ELK layout; renderer adapters for React Flow, Cytoscape and Sigma/Graphology; React reader outside the graph. Five lenses; the layout calculation is deliberately shared to isolate renderer effects. Node bounds used to measure overlap are conservative 220 × 116 logical units; Sigma uses small WebGL glyphs and must not be credited with rich text cards. Native pan/zoom/drag and selection are tested separately from app controls. No custom renderer, layout, camera, minimap or selection geometry. No Motion until required. TypeScript shared contracts + React entry; original JS adapters retained pending runtime qualification.
+
+## First run
+The exact direct versions in package.json are candidates, not verified installs. If package-lock.json is absent, the PR workflow only resolves it from the official npm registry and verifies resolved URLs + integrity. The lock is emitted as a GitHub artifact and encoded public dependency metadata in the run log for committing to this branch. Subsequent PR runs require the committed lock, run npm ci, typecheck/build, fixture tests, Gitleaks, installed license inventory, size report, and 100/300 browser bake-off (five repeats per renderer). No automatic 1000/3000 browser benchmark. Stress job is workflow_dispatch only; GitHub requires the workflow on the lab's default branch to expose manual dispatch, so that step may require a separate lab-only decision. No push trigger, standard Ubuntu runner, one run at a time, time limit, short artifact retention, no paid runner or external preview.
+
+Local, after the committed lock exists:
+```sh
+npm ci
+npm run test:fixture
+npm run build
+npx playwright install chromium
+npm run bench -- --nodes=100
+npm run size
+npm run preview
+```
+Open localhost preview. For pressure testing only when explicitly authorized: npm run bench -- --nodes=1000. Benchmark results are runner proxies, not desktop/mobile hardware qualification. Browser runtime failure and missing measurements are reported rather than counted as passes. Results include separate layout time, render-ready proxy, frame intervals, heap proxy, overlap count, and actual interactions, with raw data and median/p95. Device emulation does not prove touch or RTL readability. License inventory is not legal clearance. A richer standalone 30-node product simulation and video will be built only after the initial bake-off; this PR is not that simulation. Do not merge dependencies into the product.
