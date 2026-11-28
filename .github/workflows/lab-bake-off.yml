@@ -3,7 +3,7 @@ on:
   pull_request:
     types: [opened, synchronize, reopened]
     branches: [main]
-    paths: ['src/**', 'tests/**', 'package.json', 'package-lock.json', 'tsconfig.json', 'index.html', '.github/workflows/lab-bake-off.yml']
+    paths: ['src/**', 'tests/**', 'package.json', 'package-lock.json', 'tsconfig.json', 'index.html', 'simulation.html', 'vite.config.mjs', '.github/workflows/lab-bake-off.yml']
   workflow_dispatch:
     inputs:
       run_stress:
@@ -30,6 +30,17 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - name: Select scope from exact commit (one-shot pressure)
+        id: scope
+        shell: bash
+        run: |
+          title=$(git log -1 --format=%s)
+          case "$title" in
+            'lab: qualify owner simulation and one-shot pressure') echo 'pressure=true' >> "$GITHUB_OUTPUT"; echo 'simulation=true' >> "$GITHUB_OUTPUT";;
+            'lab: simulation:'*) echo 'pressure=false' >> "$GITHUB_OUTPUT"; echo 'simulation=true' >> "$GITHUB_OUTPUT";;
+            *) echo 'pressure=false' >> "$GITHUB_OUTPUT"; echo 'simulation=false' >> "$GITHUB_OUTPUT";;
+          esac
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -61,7 +72,7 @@ jobs:
         run: npm ci --ignore-scripts --no-audit --no-fund
       - name: Unit tests
         if: steps.lock.outputs.bootstrap == 'false'
-        run: npm run test:fixture
+        run: npm run test:fixture && node --test tests/simulation-fixture.test.mjs
       - name: License inventory
         if: steps.lock.outputs.bootstrap == 'false'
         run: node tests/license-inventory.mjs
@@ -93,11 +104,33 @@ jobs:
         if: steps.lock.outputs.bootstrap == 'false'
         run: npx playwright install --with-deps chromium
       - name: Quick 100/300 (PR only)
-        if: steps.lock.outputs.bootstrap == 'false' && github.event_name == 'pull_request'
+        if: steps.lock.outputs.bootstrap == 'false' && github.event_name == 'pull_request' && steps.scope.outputs.simulation != 'true'
         run: npm run bench -- --nodes=100
-      - name: Pressure 1000/3000 (manual only)
-        if: steps.lock.outputs.bootstrap == 'false' && github.event_name == 'workflow_dispatch' && inputs.run_stress == true
-        run: npm run bench -- --nodes=1000
+      - name: Product simulation browser acceptance
+        if: steps.lock.outputs.bootstrap == 'false' && steps.scope.outputs.simulation == 'true'
+        run: node tests/simulation.mjs
+      - name: Package simulation (only after acceptance)
+        if: steps.lock.outputs.bootstrap == 'false' && steps.scope.outputs.simulation == 'true'
+        run: node tests/package-simulation.mjs
+      - name: Upload interactive simulation
+        if: steps.lock.outputs.bootstrap == 'false' && steps.scope.outputs.simulation == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: midrak-living-knowledge-simulation
+          path: simulation-package/
+          retention-days: 7
+      - name: Pressure 1000/3000 (one-shot exact commit or manual dispatch)
+        if: ${{ !cancelled() && steps.lock.outputs.bootstrap == 'false' && (steps.scope.outputs.pressure == 'true' || (github.event_name == 'workflow_dispatch' && inputs.run_stress == true)) }}
+        timeout-minutes: 8
+        run: npm run bench -- --nodes=1000 --finalists
+      - name: Upload simulation receipts
+        if: always() && steps.scope.outputs.simulation == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: simulation-evidence
+          path: simulation-evidence/
+          if-no-files-found: warn
+          retention-days: 7
       - name: Upload evidence and runnable bake-off build (not product simulation)
         if: always() && steps.lock.outputs.bootstrap == 'false'
         uses: actions/upload-artifact@v4
