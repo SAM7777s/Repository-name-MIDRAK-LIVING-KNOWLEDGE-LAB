@@ -7,4 +7,4 @@ export function fixture(n){
  const edges=nodes.flatMap((a,i)=>[1,7,19].map((step,j)=>({id:'e'+i+'-'+j,source:a.id,target:nodes[(i+step)%n].id,type:['إحالة','اشتراك','تعارض'][j]})));
  return {nodes,edges};
 }
-export function partitions(node,lens){return [Math.floor((node.year-200)/200),node.claim,node.source,node.conflict,0][lens]}
+export function partitions(node,lens){return [Math.floor((node.year-200)/200),node.claim,node.source,node.conflict,['شاهد','مصدر','ادعاء','فجوة','تعارض'].indexOf(node.kind)][lens]}
